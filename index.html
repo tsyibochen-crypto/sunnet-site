@@ -144,6 +144,9 @@ footer { border-top: var(--rule-hair) solid var(--color-rule); padding-block: va
   .index-row { grid-template-columns: minmax(0, 1fr); gap: var(--space-xs); }
   .index-row .kind { text-align: left; }
   .nav-links .pill:not(.pill-current) { display: none; }
+  .nav { gap: var(--space-md); }
+  .stage::before, .stage::after { display: none; }
+  .hero .lead { max-width: 26ch; }
 }
 @media (max-width: 40rem) { :root { --gutter: 16px; --section-gap-s: 56px; --section-gap: 72px; } }
 @media (prefers-reduced-motion: reduce) {
@@ -234,8 +237,25 @@ footer { border-top: var(--rule-hair) solid var(--color-rule); padding-block: va
   var CHARS = '2+*=t<>/:;sunnet01';
   var W = 0, H = 0, cells = [], dust = [];
 
+  var mobile = false;
   function insideFace(x, y) {
     // head: ellipse; jaw taper; neck; shoulders. x,y in 0..1 stage space.
+    if (mobile) {
+      // portrait screens: face sits in the empty top area, sized by width
+      // so it stays a head instead of a tall thin column over the copy.
+      var mcx = 0.52, mcy = (W > 720 ? 268 : 205) / H, mrx = Math.min(0.32, 140 / W), mry = (mrx * W * 1.2) / H;
+      var mdx = (x - mcx) / mrx, mdy = (y - mcy) / mry;
+      var mhead = mdx * mdx + mdy * mdy;
+      if (mhead < 1) return 1 - mhead;
+      var neckTop = mcy + mry * 0.8, neckBot = neckTop + 70 / H;
+      if (x > mcx - 0.045 && x < mcx + 0.045 && y > neckTop && y < neckBot) return 0.5;
+      if (y > neckBot - 20 / H && y < neckBot + 130 / H) {
+        var mhalf = 0.06 + ((y - neckBot) * H) / W * 0.55;
+        var md = Math.abs(x - mcx);
+        if (md < mhalf) return 0.42 * (1 - md / mhalf);
+      }
+      return 0;
+    }
     var cx = 0.545, cy = 0.34, rx = 0.115, ry = 0.21;
     var dx = (x - cx) / rx, dy = (y - cy) / ry;
     var head = dx * dx + dy * dy;
@@ -255,6 +275,7 @@ footer { border-top: var(--rule-hair) solid var(--color-rule); padding-block: va
     var stage = canvas.parentElement.getBoundingClientRect();
     var dpr = Math.min(window.devicePixelRatio || 1, 2);
     W = stage.width; H = stage.height;
+    mobile = W <= 960; // match the 60rem single-column breakpoint
     canvas.width = W * dpr; canvas.height = H * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     cells = []; dust = [];
@@ -277,8 +298,13 @@ footer { border-top: var(--rule-hair) solid var(--color-rule); padding-block: va
 
   function colorFor(u, alpha) {
     // orange -> yellow -> green across the face
-    var t = Math.min(1, Math.max(0, (u - 0.40) / 0.38));
-    var hue = 16 + t * 104;
+    var mrx = Math.min(0.32, 140 / W);
+    var t = mobile
+      ? Math.min(1, Math.max(0, (u - (0.52 - mrx)) / (2 * mrx)))
+      : Math.min(1, Math.max(0, (u - 0.40) / 0.38));
+    var hue = mobile
+      ? (t < 0.5 ? 16 + t * 72 : 52 + (t - 0.5) * 146)
+      : 16 + t * 104;
     return 'hsla(' + hue + ', 100%, ' + (66 + t * 6) + '%, ' + alpha + ')';
   }
 
@@ -286,7 +312,7 @@ footer { border-top: var(--rule-hair) solid var(--color-rule); padding-block: va
     ctx.clearRect(0, 0, W, H);
     var breath = 0.85 + 0.15 * Math.sin(time / 7000 * Math.PI * 2);
     // glow wash behind face
-    var gx = W * 0.545, gy = H * 0.36, gr = Math.min(W, H) * 0.42;
+    var gx = W * (mobile ? 0.52 : 0.545), gy = mobile ? (W > 720 ? 262 : 200) : H * 0.36, gr = Math.min(W, H) * 0.42;
     var g = ctx.createRadialGradient(gx, gy, 0, gx, gy, gr);
     g.addColorStop(0, 'hsla(38, 100%, 58%, ' + (0.34 * breath) + ')');
     g.addColorStop(0.55, 'hsla(75, 95%, 55%, ' + (0.16 * breath) + ')');
